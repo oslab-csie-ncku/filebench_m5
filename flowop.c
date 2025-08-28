@@ -41,8 +41,7 @@ static flowop_t *flowop_define_common(threadflow_t *threadflow, char *name,
 static int flowop_composite(threadflow_t *threadflow, flowop_t *flowop);
 static int flowop_composite_init(flowop_t *flowop);
 static void flowop_composite_destruct(flowop_t *flowop);
-int total_inst;
-
+static int total_inst=4;
 /*
  * A collection of flowop support functions. The actual code that
  * implements the various flowops is in flowop_library.c.
@@ -459,7 +458,7 @@ flowop_start(threadflow_t *threadflow)
 	flowop_t *flowop;
 	size_t memsize;
 	int ret = FILEBENCH_OK;
-	total_inst=*(threadflow->tf_instances->avd_val.intptr);
+	int i=0;
 	set_thread_ioprio(threadflow);
 
 #ifdef HAVE_PROC_PID_LWP
@@ -634,9 +633,9 @@ flowop_start(threadflow_t *threadflow)
 			 */
 			if (ret == FILEBENCH_DONE) {
 				(void) ipc_mutex_lock(&threadflow->tf_lock);
-				threadflow->tf_abort = FILEBENCH_DONE;
-				filebench_shm->shm_f_abort =
-				    FILEBENCH_ABORT_DONE;
+				// threadflow->tf_abort = FILEBENCH_DONE;
+				// filebench_shm->shm_f_abort =
+				//     FILEBENCH_ABORT_DONE;
 				(void) ipc_mutex_unlock(&threadflow->tf_lock);
 				break;
 			}
@@ -665,18 +664,21 @@ flowop_start(threadflow_t *threadflow)
 			flowop = threadflow->tf_thrd_fops;
 			threadflow->tf_stats.fs_count++;
 		}
-		// 印出每個thread的進度
-		// printf("thread %s , total count:%d instancd %d \n ", threadflow->tf_name, threadflow->tf_stats.fs_count,threadflow->tf_instance );
+		// 印出thread的進度
+		if(threadflow->tf_stats.fs_count%50==0&&(threadflow->tf_instance==1||total_inst==1)&&strcmp(flowop->fo_name, "finish1") == 0)
+		{	
+			printf("total count:%d instancd %d \n ", threadflow->tf_stats.fs_count,threadflow->tf_instance );
+		}
+			
 	}
-	//maybe need mutex (但應該不會撞)
+
 	if(total_inst==1){
 		m5_dump_stats(0, 0);
+		printf("last thread %s end, total count:%d, last ist:%d\n", threadflow->tf_name, threadflow->tf_stats.fs_count,threadflow->tf_instance);
 		m5_exit(0);
-		printf("thread %s end, total count:%d\n", threadflow->tf_name, threadflow->tf_stats.fs_count);
-		// while(1);
 	}else{
 		total_inst=total_inst-1;
-		while(1);
+		sleep(UINT32_MAX);
 	}
 #ifdef HAVE_LWPS
 	filebench_log(LOG_DEBUG_SCRIPT, "Thread %d exiting",

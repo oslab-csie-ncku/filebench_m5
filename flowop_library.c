@@ -183,7 +183,7 @@ static flowop_proto_t flowoplib_funcs[] = {
  * master flowop list. All created flowops are set to
  * instance "0".
  */
-int buf_offset=2048;
+int buf_offset=0;
 void
 flowoplib_flowinit()
 {
@@ -465,6 +465,7 @@ flowoplib_iobufsetup(threadflow_t *threadflow, flowop_t *flowop,
 
 		// fb_urandom(&memoffset, memsize, iosize, NULL); //norandom
 		// *iobufp = threadflow->tf_mem + memoffset;
+		// printf("%d ",buf_offset);
 		*iobufp = threadflow->tf_mem+(4096-(unsigned long)(threadflow->tf_mem)%4096)+buf_offset;
 	} else {
 		

@@ -64,6 +64,7 @@
 /* Copy the first part of user declarations.  */
 #line 29 "parser_gram.y" /* yacc.c:339  */
 
+# include "common.h"
 #include <stdlib.h>
 #include <stdio.h>
 #include <string.h>
@@ -111,6 +112,7 @@ char *execname;
 
 static int dofile = DOFILE_FALSE;
 static FILE *parentscript;
+char* buff;
 static char *fbbasepath = FILEBENCHDIR;
 static char cwd[MAXPATHLEN];
 static pidlist_t *pidlist;
@@ -6389,8 +6391,8 @@ parser_run(cmd_t *cmd)
 	parser_fileset_create(cmd);
 
 
-	printf("M5 checkpoint...\n");
-	m5_checkpoint(0, 0);
+	// printf("M5 checkpoint...\n");
+	// m5_checkpoint(0, 0);
 
 	parser_proc_create(cmd);
 	
