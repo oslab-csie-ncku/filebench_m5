@@ -41,7 +41,7 @@ static flowop_t *flowop_define_common(threadflow_t *threadflow, char *name,
 static int flowop_composite(threadflow_t *threadflow, flowop_t *flowop);
 static int flowop_composite_init(flowop_t *flowop);
 static void flowop_composite_destruct(flowop_t *flowop);
-static int total_inst=4;
+static int total_inst=1;
 /*
  * A collection of flowop support functions. The actual code that
  * implements the various flowops is in flowop_library.c.
@@ -455,6 +455,7 @@ flowop_destruct_all_flows(threadflow_t *threadflow)
 void
 flowop_start(threadflow_t *threadflow)
 {
+	printf(" flowop_start: Hello from flowop_start\n");
 	flowop_t *flowop;
 	size_t memsize;
 	int ret = FILEBENCH_OK;
@@ -462,6 +463,7 @@ flowop_start(threadflow_t *threadflow)
 	set_thread_ioprio(threadflow);
 
 #ifdef HAVE_PROC_PID_LWP
+	printf(" flowop_start: procname\n");
 	char procname[128];
 	long ctl[2] = {PCSET, PR_MSACCT};
 	int pfd;
@@ -473,6 +475,7 @@ flowop_start(threadflow_t *threadflow)
 	(void) close(pfd);
 #endif
 
+	printf(" flowop_start: ipc_mutex_lock\n");
 	(void) ipc_mutex_lock(&controlstats_lock);
 	if (!controlstats_zeroed) {
 		(void) memset(&controlstats, 0, sizeof (controlstats));
@@ -514,13 +517,16 @@ flowop_start(threadflow_t *threadflow)
 
 	(void) memset(threadflow->tf_mem, 0, memsize);
 	filebench_log(LOG_DEBUG_SCRIPT, "Thread allocated %d bytes", memsize);
+	filebench_log(LOG_INFO, "Thread allocated %d bytes from LOG_INFO", memsize);
 
 #ifdef HAVE_LWPS
+	printf(" flowop_start: ifdef HAVE_LWPS\n");
 	filebench_log(LOG_DEBUG_SCRIPT, "Thread %zx (%d) started",
 	    threadflow,
 	    _lwp_self());
 #endif
 
+	printf(" flowop_start: the worker thread is running\n");
 	/* 
 	 * Now we set tf_running flag to indicate to the main process
 	 * that the worker thread is running. However, the thread is
@@ -546,6 +552,10 @@ flowop_start(threadflow_t *threadflow)
 
 	/* Main filebench worker loop */
 	while (ret == FILEBENCH_OK) {
+		if(threadflow->tf_stats.fs_count%1000==0&&(threadflow->tf_instance==1||total_inst==1))
+		{	
+			printf(" flowop_start(In while(ret)): op=%s, tf_name=%s, total_count=%d tf_instance=%d\n", flowop->fo_name, threadflow->tf_name, threadflow->tf_stats.fs_count,threadflow->tf_instance );
+		}
 		int i, count;
 
 		/* Abort if asked */
@@ -571,6 +581,7 @@ flowop_start(threadflow_t *threadflow)
 
 		/* Execute the flowop for fo_iters times */
 		count = (int)avd_get_int(flowop->fo_iters);
+		//printf("flowop_start: count=%d, flowop->fo_iters=%d\n", count, flowop->fo_iters);
 		for (i = 0; i < count; i++) {
 
 			filebench_log(LOG_DEBUG_SCRIPT, "%s: executing flowop "
@@ -578,6 +589,8 @@ flowop_start(threadflow_t *threadflow)
 			    flowop->fo_instance);
 
 			ret = (*flowop->fo_func)(threadflow, flowop);
+			//if(i >= count - 2)
+			//	printf("flowop_start: ret=%d\n", ret);
 			/*
 			 * Return value FILEBENCH_ERROR means "flowop
 			 * failed, stop the filebench run"
@@ -632,6 +645,7 @@ flowop_start(threadflow_t *threadflow)
 			 * the filebench run without error"
 			 */
 			if (ret == FILEBENCH_DONE) {
+				printf(" flowop_start: ret == FILEBENCH_DONE\n");
 				(void) ipc_mutex_lock(&threadflow->tf_lock);
 				// threadflow->tf_abort = FILEBENCH_DONE;
 				// filebench_shm->shm_f_abort =
@@ -664,17 +678,25 @@ flowop_start(threadflow_t *threadflow)
 			flowop = threadflow->tf_thrd_fops;
 			threadflow->tf_stats.fs_count++;
 		}
-		// 印出thread的進度
-		if(threadflow->tf_stats.fs_count%50==0&&(threadflow->tf_instance==1||total_inst==1)&&strcmp(flowop->fo_name, "finish1") == 0)
+		// 印出thread的進度    
+		if(threadflow->tf_stats.fs_count%1000==0&&(threadflow->tf_instance==1||total_inst==1))
 		{	
-			printf("total count:%d instancd %d \n ", threadflow->tf_stats.fs_count,threadflow->tf_instance );
+			printf(" flowop_start=>threadflow->tf_stats.fs_count:%d threadflow->tf_instance %d\n", threadflow->tf_stats.fs_count,threadflow->tf_instance );
+			printf(" flowop_start=>flowop->fo_name=%s\n", flowop->fo_name);
+		}
+		
+		if(threadflow->tf_stats.fs_count%50==0&&(threadflow->tf_instance==1||total_inst==1)&&strcmp(flowop->fo_name, "finish") == 0)
+		{	
+			printf(" flowop_start: op=%s, total_count=%d tf_instance=%d \n", flowop->fo_name, threadflow->tf_stats.fs_count,threadflow->tf_instance );
 		}
 			
 	}
-
+	printf(" flowop_start: total_inst=%d, Final_ret=%d\n", total_inst, ret);
 	if(total_inst==1){
+		printf("M5 Dump stats1\n");
 		m5_dump_stats(0, 0);
-		printf("last thread %s end, total count:%d, last ist:%d\n", threadflow->tf_name, threadflow->tf_stats.fs_count,threadflow->tf_instance);
+		printf(" flowop_start: Last thread %s end, total count:%d, last ist:%d\n", threadflow->tf_name, threadflow->tf_stats.fs_count,threadflow->tf_instance);
+		printf("M5 Exit\n");
 		m5_exit(0);
 	}else{
 		total_inst=total_inst-1;
@@ -684,11 +706,15 @@ flowop_start(threadflow_t *threadflow)
 	filebench_log(LOG_DEBUG_SCRIPT, "Thread %d exiting",
 	    _lwp_self());
 #endif
-	// m5_dump_stats(0, 0);
+	//m5_dump_stats(0, 0);   
+	//printf("M5 Dump stats2\n");
+	printf(" End of flowop_start-1!\n");
 	/* Tell flowops to destroy locally acquired state */
 	flowop_destruct_all_flows(threadflow);
-
+	printf(" End of flowop_start-2!\n");
+	
 	pthread_exit(&threadflow->tf_abort);
+	printf(" End of flowop_start-3!\n");
 }
 
 void flowoplib_flowinit(void);
